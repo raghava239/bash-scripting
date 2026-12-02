@@ -1,0 +1,1492 @@
+# Senior Cloud / Technical Support Engineer — GCP-First Interview Preparation Plan
+
+**Deadline:** Thursday, 3 December 2026 — EOD  
+**Plan window:** Tuesday 1 December to Thursday 3 December 2026  
+**Format:** GitHub-ready Markdown  
+**Goal:** Prepare for a technical interview covering Unix/Linux, networking, GCP-first cloud architecture and troubleshooting, AWS concepts named by the panel, cloud cost optimisation, IAM, identity/security, SQL, Python, APIs, application troubleshooting and customer support.
+
+**Cloud emphasis:** Prioritise Google Cloud Platform (GCP) for architecture, networking, IAM, diagnostics and incident scenarios. Retain AWS knowledge because the panel explicitly named Security Groups, NACLs, NAT Gateways, IGWs and cross-account S3. Be able to translate concepts between GCP and AWS.
+
+---
+
+## 1. Strategy and interview answer framework
+
+This is a compressed three-day plan. Prioritise explaining a troubleshooting approach, interpreting evidence and justifying the next diagnostic step—not memorising definitions.
+
+For every troubleshooting question, structure your answer:
+
+1. **Impact:** What is failing, who is affected and since when?
+2. **Scope:** One host, subnet, AZ, account, application or widespread?
+3. **Changes:** Recent deployment, firewall, route, IAM, DNS, certificate or OS changes?
+4. **Trace the path:** Client → DNS → network → security controls → host → process → application → dependency.
+5. **Evidence:** Logs, metrics, command output, packet captures, error messages and timestamps.
+6. **Hypothesis:** State the likely fault domain and test it.
+7. **Mitigation:** Restore service safely while preserving evidence.
+8. **Validation:** Confirm recovery from the customer's perspective.
+9. **Communication:** Share impact, findings, next action, owner and next update time.
+10. **Prevention:** Root cause, corrective action and preventive action.
+
+Priority:
+- **P0:** Must know; explicitly named or very likely.
+- **P1:** Strongly recommended; common follow-up.
+- **P2:** Awareness; do not spend disproportionate time.
+
+## 2. Three-day schedule
+
+### Tuesday, 1 December — Linux, Unix networking and GCP network foundations
+
+| Block | Topics | Deliverable |
+|---|---|---|
+| 1 | CPU, load average, memory, swap, OOM | Interpret `top`, `free`, `vmstat`, `sar` |
+| 2 | Disk, filesystems, inodes, processes, file descriptors | Diagnose capacity and process issues |
+| 3 | SSH, services, logs, permissions | Troubleshoot SSH and service failures |
+| 4 | IP, routes, DNS, TCP/UDP, iptables | Trace a connection end to end |
+| 5 | GCP VPC, subnet, routes, firewall and Cloud NAT fundamentals | Explain a GCP VM-to-internet path |
+
+### Wednesday, 2 December — GCP networking, IAM, cost optimisation and AWS comparison
+
+| Block | Topics | Deliverable |
+|---|---|---|
+| 1 | GCP VPC, subnetworks, routes, firewall rules and Shared VPC | Trace GCP VM and hybrid connectivity |
+| 2 | Cloud NAT, Cloud Router, HA VPN, Interconnect, PSC and PSA | Troubleshoot GCP private connectivity |
+| 3 | GCP IAM, service accounts, service perimeters and cost optimisation | Troubleshoot access and recommend lower-cost design |
+| 4 | AWS SGs, NACLs, IGW, NAT Gateway, PrivateLink and cross-account S3 | Map AWS concepts to GCP equivalents |
+| 5 | TLS, SSO, Kerberos, LDAP, Entra ID, Hive Metastore | Explain authentication/access flows |
+
+### Thursday, 3 December — GCP scenarios, applications, SQL, Python and mock interview
+
+| Block | Topics | Deliverable |
+|---|---|---|
+| 1 | GCP Compute Engine web server, load balancer and HTTP errors; AWS EC2 comparison | Diagnose an unreachable web service |
+| 2 | TLS handshake and certificate failures | Explain and troubleshoot handshake |
+| 3 | SQL and Python | Solve common query and coding exercises |
+| 4 | APIs and error traces | Interpret status codes and stack traces |
+| 5 | Customer handling and support process | Deliver incident update and RCA |
+| 6 | Mock interview and revision | Answer without notes |
+
+**Time rule:** Finish P0 topics before P2. Use the final hours for recall and mock interviews, not new low-priority material.
+
+---
+
+# PART A — UNIX / LINUX
+
+## 3. Linux fundamentals and system information
+
+### P0 checklist
+- [ ] Filesystem hierarchy: `/`, `/etc`, `/var`, `/var/log`, `/home`, `/tmp`, `/proc`, `/sys`, `/dev`
+- [ ] Users, groups, UID/GID and `sudo`
+- [ ] Permissions, ownership, `chmod`, `chown`, `umask`
+- [ ] SUID, SGID and sticky bit
+- [ ] systemd services and unit dependencies
+- [ ] `journalctl`, `/var/log`, `dmesg`
+- [ ] Package management basics: `apt`, `yum`, `dnf`
+- [ ] System information: `uname`, `hostnamectl`, `uptime`, `date`, `timedatectl`
+
+```bash
+uname -a
+hostnamectl
+uptime
+whoami
+id
+systemctl status <service>
+journalctl -u <service> --since "30 minutes ago"
+```
+
+## 4. CPU troubleshooting
+
+### Concepts
+- [ ] CPU utilisation vs load average
+- [ ] User, system, idle, I/O wait and steal time
+- [ ] Per-core utilisation and CPU saturation
+- [ ] Load average over 1, 5 and 15 minutes
+- [ ] Runnable vs uninterruptible processes
+- [ ] Context switching, CPU contention, processes and threads
+- [ ] Cloud VM CPU credits / burst behaviour (conceptual)
+
+### Commands
+```bash
+top
+htop
+uptime
+mpstat -P ALL 1
+sar -u 1 5
+sar -q 1 5
+ps aux --sort=-%cpu | head
+pidstat 1
+vmstat 1
+```
+
+### Scenarios
+- [ ] CPU is at 100%. Explain your investigation.
+- [ ] Load average is high but CPU utilisation is low. Why?
+- [ ] Identify a CPU-heavy process, PID, owner, command and threads.
+- [ ] CPU increased after deployment. Correlate metrics, logs and changes.
+
+## 5. Memory and OOM troubleshooting
+
+### Concepts
+- [ ] RAM vs virtual memory vs swap
+- [ ] Free memory vs available memory
+- [ ] Page cache and buffers
+- [ ] RSS vs VSZ/VIRT
+- [ ] Memory leak vs workload spike
+- [ ] OOM killer and kernel logs
+- [ ] Host OOM vs cgroup/container memory limit
+- [ ] Kubernetes `OOMKilled`; exit code 137 is a clue, not proof by itself
+
+### Commands
+```bash
+free -h
+vmstat 1
+top
+ps aux --sort=-%mem | head
+cat /proc/meminfo
+dmesg -T | grep -i -E 'oom|killed process|out of memory'
+journalctl -k
+```
+
+### Scenarios
+- [ ] Server is slow and memory is high. What do you check?
+- [ ] Application was killed. How do you confirm an OOM event?
+- [ ] Does low `free` memory always mean exhaustion?
+- [ ] Distinguish host memory pressure from container memory limits.
+
+## 6. Disk, filesystem and inode troubleshooting
+
+### Concepts
+- [ ] Filesystem capacity vs inode utilisation
+- [ ] Mount points, partitions and filesystem types
+- [ ] LVM: PV, VG and LV
+- [ ] Deleted-but-open files
+- [ ] Disk capacity vs I/O latency and throughput
+- [ ] Read-only filesystem and mount failures
+- [ ] Safe cleanup and log rotation
+
+### Commands
+```bash
+df -h
+df -i
+du -xhd1 /var 2>/dev/null | sort -h
+lsblk
+blkid
+findmnt
+iostat -xz 1
+iotop
+lsof +L1
+```
+
+### Scenarios
+- [ ] `df -h` shows 100% but `du` does not. Explain possible causes.
+- [ ] Disk space is available but files cannot be created. Check inodes and permissions.
+- [ ] Identify the largest directories.
+- [ ] Investigate disk latency when capacity is not exhausted.
+
+## 7. Process tables, services and file descriptors
+
+### Concepts
+- [ ] Process vs thread; PID, PPID, UID
+- [ ] Process states: running, sleeping, uninterruptible, zombie
+- [ ] Zombie vs orphan process
+- [ ] File descriptors and process limits
+- [ ] Listening sockets and process mapping
+- [ ] Graceful termination vs force kill
+- [ ] systemd service lifecycle
+
+### Commands
+```bash
+ps aux
+ps -ef
+pstree -p
+pgrep -af <name>
+pidof <process>
+top -H
+kill -15 <PID>
+kill -9 <PID>        # only when justified
+ulimit -n
+cat /proc/<PID>/limits
+ls /proc/<PID>/fd | wc -l
+lsof -p <PID>
+systemctl list-units --failed
+```
+
+## 8. SSH troubleshooting
+
+### P0 checklist
+- [ ] SSH client/server roles; TCP port 22
+- [ ] Host reachability vs authentication
+- [ ] Public/private key authentication
+- [ ] Key and `.ssh` directory permissions
+- [ ] `authorized_keys`, `known_hosts`, host-key verification
+- [ ] `sshd_config` basics and `sshd` service
+- [ ] Host firewall, cloud firewall and NACL
+- [ ] DNS and destination IP
+- [ ] Timeout vs connection refused vs Permission denied
+
+### Commands
+```bash
+ssh -vvv user@host
+systemctl status ssh
+systemctl status sshd
+ss -tlnp | grep ':22'
+journalctl -u ssh --since "30 minutes ago"
+tail -f /var/log/auth.log       # Debian/Ubuntu
+tail -f /var/log/secure         # RHEL-family
+nc -vz <host> 22
+```
+
+### Scenario
+- [ ] VM responds to ping but SSH times out. Separate route, SG, NACL, host firewall, listener and authentication.
+
+## 9. `sar` and historical performance
+
+- [ ] System Activity Reporter purpose
+- [ ] Real-time collection vs historical reports
+- [ ] CPU: `sar -u`
+- [ ] Run queue/load: `sar -q`
+- [ ] Memory/swap: `sar -r`, `sar -S`
+- [ ] Block device I/O: `sar -d`
+- [ ] Network: `sar -n DEV`
+- [ ] Read prior-day data with `-f`
+- [ ] Historical data requires `sysstat` collection and retention
+
+```bash
+sar -u 1 5
+sar -r 1 5
+sar -q 1 5
+sar -d 1 5
+sar -n DEV 1 5
+sar -f /var/log/sysstat/sa01
+```
+
+## 10. Linux logs and troubleshooting workflow
+
+- [ ] `journalctl`, `dmesg`, `/var/log/syslog`, `/var/log/messages`
+- [ ] Authentication, application, web-server and cron logs
+- [ ] Timestamps, time zones and clock synchronisation
+- [ ] Correlate metrics, logs and events
+- [ ] Build a timeline and compare healthy vs failing periods
+
+```bash
+journalctl -xe
+journalctl -b
+journalctl -k
+dmesg -T
+grep -iE 'error|failed|timeout' /var/log/syslog
+tail -f /var/log/<application>.log
+```
+
+---
+
+# PART B — UNIX NETWORKING
+
+## 11. IP addressing, routing and interfaces
+
+- [ ] IPv4, subnet mask, CIDR and private/public ranges
+- [ ] Network address, broadcast and usable host range
+- [ ] Default gateway and default route
+- [ ] Longest-prefix route selection
+- [ ] Static vs dynamic routing
+- [ ] Source address selection
+- [ ] ARP and neighbour table
+- [ ] MTU, MSS and Path MTU Discovery
+
+```bash
+ip addr
+ip link
+ip route
+ip route get 8.8.8.8
+ip neigh
+ip -s link
+tracepath 8.8.8.8
+traceroute 8.8.8.8
+```
+
+## 12. DNS resolution and troubleshooting
+
+### P0 checklist
+- [ ] Stub resolver and recursive resolver
+- [ ] DNS query flow
+- [ ] A, AAAA, CNAME, MX, TXT, NS, PTR and SOA
+- [ ] Recursive vs iterative query
+- [ ] Authoritative vs recursive DNS
+- [ ] TTL, positive and negative caching
+- [ ] `/etc/hosts`, `/etc/resolv.conf`, NSS and `getent`
+- [ ] Search domains and `ndots` awareness
+- [ ] Split-horizon DNS and private hosted zones
+- [ ] Timeout vs NXDOMAIN vs SERVFAIL
+- [ ] DNS over UDP and TCP port 53
+
+```bash
+cat /etc/resolv.conf
+cat /etc/hosts
+getent hosts example.com
+dig example.com
+dig A example.com
+dig AAAA example.com
+dig +trace example.com
+dig @<resolver-ip> example.com
+nslookup example.com
+resolvectl status
+```
+
+### Scenarios
+- [ ] IP connectivity works but hostname access fails.
+- [ ] DNS works from one subnet but not another.
+- [ ] DNS record changed but clients resolve the old IP.
+- [ ] `dig` works but the application cannot resolve the hostname.
+
+## 13. TCP, UDP and connection troubleshooting
+
+- [ ] TCP three-way handshake: SYN, SYN-ACK, ACK
+- [ ] Connection termination: FIN and ACK
+- [ ] RST and connection refused
+- [ ] Retransmissions, packet loss and timeouts
+- [ ] Flow control and congestion control concepts
+- [ ] UDP characteristics and common uses
+- [ ] Source/destination and ephemeral ports
+- [ ] Listening vs established sockets
+- [ ] Connection tracking and stateful firewalls
+- [ ] Timeout vs refused vs reset vs unreachable
+
+```bash
+ss -tulpen
+ss -s
+ss -tan
+nc -vz <host> <port>
+curl -v https://<host>
+tcpdump -nn -i any host <ip>
+tcpdump -nn -i any port 443
+mtr -T -P 443 <host>
+```
+
+## 14. iptables, nftables and Linux firewalls
+
+### P0 checklist
+- [ ] Netfilter and iptables purpose
+- [ ] Tables: filter, nat, mangle, raw and security (awareness)
+- [ ] Chains: INPUT, OUTPUT, FORWARD, PREROUTING, POSTROUTING
+- [ ] ACCEPT, DROP, REJECT and RETURN
+- [ ] Rule order and first matching rule implications
+- [ ] Stateful matching: `ESTABLISHED,RELATED`
+- [ ] INPUT vs OUTPUT vs FORWARD
+- [ ] DNAT vs SNAT vs MASQUERADE
+- [ ] Persisting firewall rules safely
+- [ ] nftables and modern Linux firewalling
+
+```bash
+iptables -L -n -v
+iptables -S
+iptables -t nat -L -n -v
+nft list ruleset
+conntrack -L
+```
+
+### Scenarios
+- [ ] Service listens on 8080 but remote clients cannot connect.
+- [ ] Outbound requests fail but inbound traffic works.
+- [ ] Host reaches gateway but not external endpoint.
+- [ ] Explain how SNAT/DNAT changes packet addresses.
+
+**Safety:** Never flush firewall rules on a remote or production server without approved change, recovery access and rollback.
+
+## 15. OSI and TCP/IP end to end
+
+- [ ] OSI seven layers and responsibilities
+- [ ] TCP/IP four-layer model and mapping to OSI
+- [ ] Encapsulation and decapsulation
+- [ ] Data, segment/datagram, packet, frame and bits
+- [ ] MAC vs IP vs port
+- [ ] ARP and local next-hop delivery
+- [ ] Routing between subnets
+- [ ] DNS, TCP handshake and TLS in practical protocol stacks
+- [ ] Troubleshoot by layer without assuming every real protocol maps perfectly to one OSI layer
+
+---
+
+# PART C — GCP NETWORKING (PRIMARY CLOUD FOCUS)
+
+## 16. GCP architecture and resource hierarchy
+
+### P0 checklist
+- [ ] Resource hierarchy: organisation, folders, projects and resources
+- [ ] Projects as billing, IAM and API enablement boundaries
+- [ ] IAM inheritance and policy hierarchy
+- [ ] Organisation policies and constraints
+- [ ] Regions, zones and global vs regional resources
+- [ ] GCP VPC networks are global; subnets are regional
+- [ ] Shared VPC host project and service projects
+- [ ] Service accounts and workload identity basics
+- [ ] Enable APIs and understand service-agent identities
+
+## 17. GCP VPC, subnetworks and routing
+
+### P0 checklist
+- [ ] Custom-mode vs auto-mode VPC
+- [ ] Global VPC network and regional subnetworks
+- [ ] Primary and secondary subnet ranges
+- [ ] Subnet expansion and IP planning
+- [ ] VM internal and external IP addresses
+- [ ] System-generated subnet routes and custom static/dynamic routes
+- [ ] Route priority and longest-prefix match
+- [ ] Global vs regional dynamic routing mode
+- [ ] Policy-based routes (awareness)
+- [ ] VPC Network Peering and route-exchange limitations
+- [ ] Shared VPC and cross-project network attachment
+- [ ] Overlapping CIDR and hybrid routing considerations
+
+### Commands and tools
+```bash
+gcloud compute networks list
+gcloud compute networks subnets list --network=<VPC>
+gcloud compute routes list --filter="network:<VPC>"
+gcloud compute instances describe <VM> --zone=<ZONE>
+gcloud compute networks peerings list --network=<VPC>
+```
+
+## 18. GCP firewall rules and network security
+
+### P0 checklist
+- [ ] VPC firewall rules and implied rules
+- [ ] Ingress vs egress rules
+- [ ] Direction, priority, action, target and source/destination filters
+- [ ] Target tags and target service accounts
+- [ ] Stateful connection tracking behaviour
+- [ ] Firewall rule logging
+- [ ] Hierarchical firewall policies at organisation/folder/project scope
+- [ ] Network firewall policies and policy evaluation (awareness)
+- [ ] Implied deny ingress and implied allow egress behaviour
+- [ ] Firewall rule vs route vs host firewall distinction
+- [ ] Effective firewall rules and policy precedence
+
+### Troubleshooting
+- [ ] Identify source VM, destination, protocol and port.
+- [ ] Confirm route and next hop independently of firewall rules.
+- [ ] Inspect applicable VPC and hierarchical firewall policies.
+- [ ] Check rule priority, target and source ranges.
+- [ ] Check host firewall and service listener.
+- [ ] Enable/use firewall logging where available.
+- [ ] Use Connectivity Tests and VPC Flow Logs to gather evidence.
+
+### Commands
+```bash
+gcloud compute firewall-rules list --format="table(name,direction,priority,disabled,network)"
+gcloud compute firewall-rules describe <RULE>
+gcloud compute firewall-policies list
+gcloud compute firewall-policies rules list <POLICY>
+```
+
+## 19. Cloud NAT, internet egress and GCP cost optimisation
+
+### P0 checklist
+- [ ] Cloud NAT purpose and supported traffic direction
+- [ ] Public NAT vs Private NAT (high-level distinction)
+- [ ] Cloud Router relationship to Cloud NAT control plane
+- [ ] NAT IP allocation: automatic vs manual
+- [ ] Endpoint-independent mapping and port allocation concepts
+- [ ] NAT port allocation, minimum ports and exhaustion symptoms
+- [ ] NAT logging and Monitoring metrics
+- [ ] VM without external IP accessing internet through Cloud NAT
+- [ ] Return traffic and connection tracking
+- [ ] Cloud NAT is not a route target in the same way as a VM next hop; understand how it serves eligible subnet traffic
+- [ ] Cost components: gateway uptime, data processing and network egress
+- [ ] Avoid unnecessary internet egress; use private Google access or PSC where appropriate
+- [ ] Compare Cloud NAT vs proxy/appliance designs only when requirements justify them
+
+### Troubleshooting sequence
+1. Confirm VM has no external IP (if intended) and has a valid default route.
+2. Check egress firewall policy.
+3. Confirm Cloud NAT covers the VM subnet and primary/secondary ranges as required.
+4. Check NAT IP allocation, port usage and allocation errors.
+5. Verify DNS separately from direct-IP connectivity.
+6. Inspect NAT logs/metrics and VPC Flow Logs.
+7. Validate return traffic and destination-side allowlists.
+8. Review data-processing and egress costs before proposing optimisation.
+
+### Commands and tools
+```bash
+gcloud compute routers list
+gcloud compute routers describe <ROUTER> --region=<REGION>
+gcloud compute routers get-nat-mapping-info <ROUTER> --region=<REGION>
+gcloud compute routers get-nat-ip-info <ROUTER> --region=<REGION>
+```
+
+## 20. Cloud Router, BGP and hybrid connectivity
+
+### P0 checklist
+- [ ] Cloud Router role and control-plane nature
+- [ ] BGP peer, peer ASN and interface concepts
+- [ ] Advertised vs learned routes
+- [ ] Custom route advertisements
+- [ ] BGP session states and timers (conceptual)
+- [ ] HA VPN and high-availability tunnel design
+- [ ] VPN tunnel up vs data-plane connectivity working
+- [ ] Cloud Interconnect and VLAN attachments
+- [ ] Dedicated vs Partner Interconnect (awareness)
+- [ ] Redundancy, SLA design and routing priorities
+- [ ] Dynamic routing mode and route propagation
+- [ ] Asymmetric routing, overlapping CIDRs and MTU considerations
+
+### Troubleshooting scenarios
+- [ ] HA VPN tunnel is up but traffic does not pass.
+- [ ] BGP session is down or routes are not learned.
+- [ ] On-premises can reach GCP but GCP cannot reach on-premises.
+- [ ] Interconnect VLAN attachment is up but expected prefix is absent.
+- [ ] Route advertisements are missing or more-specific route wins.
+
+### Commands
+```bash
+gcloud compute routers list
+gcloud compute routers get-status <ROUTER> --region=<REGION>
+gcloud compute vpn-tunnels list
+gcloud compute interconnects attachments list
+```
+
+## 21. Private Google Access, PSC, PSA and DNS
+
+### P0 checklist
+- [ ] Private Google Access for eligible Google APIs from VMs without external IPs
+- [ ] Private Google Access for Google APIs vs Private Service Connect for Google APIs
+- [ ] Private Service Connect (PSC) endpoints and service attachments
+- [ ] PSC producer/consumer model, forwarding rules and DNS
+- [ ] Private Service Access (PSA) and Service Networking peering
+- [ ] PSA allocated range and IP exhaustion symptoms
+- [ ] PSC vs PSA: when and why to use each
+- [ ] Cloud DNS private zones, forwarding zones and peering zones
+- [ ] DNS policies and inbound/outbound forwarding (awareness)
+- [ ] Split-horizon DNS and private service resolution
+- [ ] Endpoint reachability, producer acceptance and firewall/routing checks
+
+### Troubleshooting scenarios
+- [ ] VM without external IP cannot access Google APIs.
+- [ ] PSC endpoint resolves but connection times out.
+- [ ] PSA-backed managed service cannot be reached.
+- [ ] Private DNS resolves differently from public DNS.
+- [ ] PSA range is exhausted or service networking provisioning fails.
+
+## 22. GCP load balancing and backend connectivity
+
+- [ ] Application Load Balancer vs Network Load Balancer
+- [ ] External vs internal load balancers
+- [ ] Global vs regional load-balancing scope
+- [ ] Proxy-based vs passthrough load balancing (high level)
+- [ ] Forwarding rule, target proxy, URL map, backend service and health check
+- [ ] Instance groups, zonal NEGs, serverless NEGs and hybrid NEGs
+- [ ] Health-check source ranges and firewall rules
+- [ ] Backend protocol, port, named ports and serving capacity
+- [ ] TLS termination, certificates, SNI and SSL policies
+- [ ] HTTP 502, 503 and 504 fault isolation
+- [ ] GKE Ingress/Gateway integration (awareness)
+
+### Troubleshooting scenarios
+- [ ] Backend is unhealthy even though application responds locally.
+- [ ] Load balancer returns 502/503/504.
+- [ ] Health check fails due to firewall or wrong port/path.
+- [ ] External load balancer works but internal load balancer does not.
+- [ ] Serverless NEG backend fails due to application or ingress configuration.
+
+## 23. GKE networking and workload connectivity
+
+### P1 checklist
+- [ ] VPC-native GKE and alias IPs
+- [ ] Pod and Service secondary IP ranges
+- [ ] Node, Pod and Service IP distinction
+- [ ] ClusterIP, NodePort and LoadBalancer Services
+- [ ] Ingress and Gateway concepts
+- [ ] GKE network policies
+- [ ] DNS: kube-dns, CoreDNS and NodeLocal DNSCache concepts
+- [ ] Pod-to-Pod, Pod-to-Service and Pod-to-internet packet paths
+- [ ] Cloud NAT for private nodes / Pod egress considerations
+- [ ] IP exhaustion and secondary range utilisation
+- [ ] NetworkPolicy vs VPC firewall distinction
+- [ ] Container port vs Service targetPort vs nodePort
+
+### Troubleshooting scenarios
+- [ ] Pod cannot resolve DNS.
+- [ ] Pod can reach Service IP but not backend Pod.
+- [ ] GKE nodes are private and workload needs internet egress.
+- [ ] Pod IP range is exhausted.
+- [ ] NetworkPolicy blocks traffic while VPC firewall allows it.
+
+## 24. GCP observability and network diagnostics
+
+### P0 checklist
+- [ ] VPC Flow Logs: purpose, sampling, aggregation and limitations
+- [ ] Firewall Rules Logging
+- [ ] Cloud Logging and Log Explorer filters
+- [ ] Cloud Monitoring metrics, dashboards and alerting
+- [ ] Network Intelligence Center
+- [ ] Connectivity Tests and route/firewall analysis
+- [ ] Performance Dashboard (latency/loss where supported)
+- [ ] Packet Mirroring and tcpdump use cases
+- [ ] Correlate timestamps across VM, firewall, NAT, load balancer and application
+- [ ] Distinguish control-plane configuration from data-plane evidence
+
+### Useful tools and commands
+```bash
+gcloud network-management connectivity-tests list
+gcloud network-management connectivity-tests describe <TEST>
+gcloud logging read '<FILTER>' --limit=50
+gcloud monitoring policies list
+```
+
+## 25. GCP IAM, service accounts and organisation controls
+
+### P0 checklist
+- [ ] Organisation, folder, project and resource IAM inheritance
+- [ ] Basic, predefined and custom roles
+- [ ] Primitive roles and why least privilege is preferred
+- [ ] Service accounts vs human users
+- [ ] Service account keys vs attached service accounts
+- [ ] Service account impersonation and short-lived credentials
+- [ ] Workload Identity Federation for external workloads
+- [ ] Service agents and API enablement dependencies
+- [ ] IAM Conditions and conditional bindings
+- [ ] Deny policies and organisation policies (conceptual)
+- [ ] VPC Service Controls: service perimeters, ingress/egress and common denial patterns
+- [ ] Cloud KMS IAM and key-level permissions
+- [ ] Audit Logs: Admin Activity, Data Access and System Event
+- [ ] Policy Troubleshooter and Policy Analyzer
+
+### Troubleshoot GCP permission denied
+1. Identify the principal (user, service account or service agent).
+2. Identify the exact permission and resource.
+3. Check inherited and direct IAM bindings.
+4. Check role contents; do not infer permission from role name alone.
+5. Check IAM Conditions and deny policies.
+6. Check organisation policy and VPC Service Controls where relevant.
+7. Check service account impersonation and token scope/context.
+8. Review audit logs for the denied operation.
+9. Grant the narrowest required permission and retest.
+
+### Commands
+```bash
+gcloud projects get-iam-policy <PROJECT_ID>
+gcloud projects get-ancestors <PROJECT_ID>
+gcloud iam service-accounts list --project=<PROJECT_ID>
+gcloud iam service-accounts get-iam-policy <SERVICE_ACCOUNT>
+gcloud logging read 'protoPayload.status.code=7' --limit=50
+```
+
+## 26. GCP cost optimisation topics
+
+- [ ] Cloud NAT usage and data-processing cost
+- [ ] Network egress pricing: internet, inter-region and cross-zone patterns
+- [ ] Cloud Storage access patterns and location selection
+- [ ] Private Google Access / PSC where appropriate to avoid public egress paths
+- [ ] Load balancer and forwarding-rule cost awareness
+- [ ] Cloud Logging ingestion, retention and exclusions
+- [ ] VPC Flow Logs sampling and aggregation trade-offs
+- [ ] GKE IP range planning and avoiding unnecessary network resources
+- [ ] Billing reports, labels, budgets and alerts
+- [ ] Measure before/after; preserve security, availability and compliance
+
+---
+
+# PART D — AWS NETWORKING (SECONDARY / PANEL-SPECIFIC COMPARISON)
+
+## 27. AWS VPC architecture and subnetting
+
+- [ ] VPC and CIDR planning
+- [ ] Public and private subnets
+- [ ] A subnet is not inherently public/private; routes determine reachability
+- [ ] Availability Zones and subnet scope
+- [ ] Route table association: main vs explicit
+- [ ] Local VPC route
+- [ ] Longest-prefix match
+- [ ] Overlapping CIDRs
+- [ ] VPC peering limitations and non-transitive routing
+
+## 28. Route tables, Internet Gateway and NAT Gateway
+
+### P0 checklist
+- [ ] Internet Gateway attachment and public-subnet route
+- [ ] Public IPv4 address / Elastic IP requirement for IPv4 internet reachability
+- [ ] Private subnet default route to NAT Gateway
+- [ ] NAT Gateway placement and AZ design
+- [ ] NAT Gateway outbound connectivity and unsolicited inbound limitations
+- [ ] Return traffic and connection tracking
+- [ ] NAT instance vs NAT Gateway (awareness)
+- [ ] Route-table troubleshooting
+- [ ] Cross-AZ NAT traffic and resilience/cost considerations
+- [ ] IPv6 egress-only internet gateway
+
+**Typical public-subnet route table**
+```text
+Destination       Target
+VPC-CIDR          local
+0.0.0.0/0         igw-xxxxxxxx
+```
+
+**Typical private-subnet route table**
+```text
+Destination       Target
+VPC-CIDR          local
+0.0.0.0/0         nat-xxxxxxxx
+```
+
+### Scenarios
+- [ ] EC2 in public subnet cannot access internet.
+- [ ] EC2 in private subnet cannot download packages.
+- [ ] NAT Gateway exists but traffic times out.
+- [ ] Public IP exists but instance is unreachable.
+- [ ] One AZ has a connectivity issue due to NAT design.
+
+## 29. Security Groups vs Network ACLs
+
+| Feature | Security Group | Network ACL |
+|---|---|---|
+| Scope | Network interface/resource | Subnet |
+| Behaviour | Stateful | Stateless |
+| Rules | Allow rules | Allow and deny |
+| Return traffic | Automatically allowed for tracked connections | Must be allowed explicitly |
+| Evaluation | All applicable allow rules | Ordered rules; first match |
+
+### P0 checklist
+- [ ] Inbound vs outbound rules
+- [ ] Stateful vs stateless filtering
+- [ ] Ephemeral return ports for NACLs
+- [ ] NACL rule priority and first-match
+- [ ] Security Group references
+- [ ] Source/destination CIDR selection
+- [ ] SG vs NACL vs OS firewall
+- [ ] Timeout vs connection refused
+- [ ] Least privilege and rule hygiene
+
+## 30. AWS connectivity and network security components
+
+- [ ] VPC Flow Logs and accepted/rejected traffic
+- [ ] Reachability Analyzer purpose
+- [ ] VPC peering and route exchange
+- [ ] Transit Gateway fundamentals
+- [ ] Site-to-Site VPN basics
+- [ ] Direct Connect fundamentals
+- [ ] Route propagation and static routes
+- [ ] VPC DNS support and DNS hostnames
+- [ ] Route 53 private hosted zones and Resolver endpoints
+- [ ] AWS Network Firewall (awareness)
+- [ ] Load balancer security groups and target health checks
+
+---
+
+# PART E — CLOUD COST, PRIVATE CONNECTIVITY AND IAM (GCP-FIRST, AWS COMPARISONS)
+
+## 31. NAT cost optimisation — GCP and AWS comparison
+
+### P0 checklist
+- [ ] NAT hourly and data-processing cost components
+- [ ] Identify traffic volume/destination using VPC Flow Logs and cost data
+- [ ] Avoid routing AWS service traffic through NAT when a suitable VPC endpoint exists
+- [ ] S3 and DynamoDB Gateway Endpoints
+- [ ] Interface Endpoints powered by PrivateLink
+- [ ] Compare endpoint hourly/data-processing charges with NAT charges
+- [ ] Correct endpoint, DNS, route and security configuration
+- [ ] Same-AZ routing and cross-AZ data-transfer cost
+- [ ] Avoid unnecessary public internet egress
+- [ ] Validate usage and cost after changes
+
+### Scenario: S3 traffic through NAT
+
+1. Confirm destination traffic and current route.
+2. Check whether an S3 Gateway Endpoint is suitable.
+3. Add the endpoint and associate correct route tables.
+4. Validate endpoint policy and bucket/IAM permissions.
+5. Test DNS and object access.
+6. Confirm S3 traffic no longer traverses NAT.
+7. Monitor NAT bytes and cost impact.
+
+## 32. PrivateLink and VPC endpoints
+
+- [ ] What PrivateLink solves
+- [ ] Interface VPC Endpoints
+- [ ] Gateway VPC Endpoints
+- [ ] Gateway Load Balancer Endpoint (awareness)
+- [ ] Endpoint ENIs and private DNS
+- [ ] Endpoint policies and security groups
+- [ ] Provider endpoint service and consumer endpoint
+- [ ] Acceptance and allowed principals
+- [ ] PrivateLink vs VPC peering vs VPN
+- [ ] Cost and AZ design considerations
+
+## 33. IAM and service permissions — GCP IAM first, AWS IAM comparison
+
+### P0 checklist
+- [ ] IAM users, groups, roles and policies
+- [ ] Identity-based vs resource-based policies
+- [ ] Trust policy vs permissions policy
+- [ ] AssumeRole and STS temporary credentials
+- [ ] Cross-account access
+- [ ] Explicit Deny overrides Allow
+- [ ] Permission boundaries
+- [ ] Service Control Policies (SCPs)
+- [ ] Session policies (awareness)
+- [ ] IAM policy evaluation
+- [ ] Least privilege
+- [ ] EC2 instance profiles and role credentials
+- [ ] IAM Access Analyzer and CloudTrail
+
+### Troubleshoot AccessDenied
+
+- [ ] Identify principal, API action and resource ARN.
+- [ ] Inspect identity-based policy.
+- [ ] Inspect resource-based policy.
+- [ ] Check role trust relationship if assuming a role.
+- [ ] Check permissions boundary and SCP.
+- [ ] Check session policy and explicit Deny.
+- [ ] Check KMS key policy/grants if encryption is involved.
+- [ ] Review CloudTrail denied API event.
+- [ ] Re-test using least privilege.
+
+---
+
+# PART F — S3 AND CROSS-ACCOUNT ACCESS (AWS PANEL TOPIC)
+
+## 34. S3 fundamentals and security
+
+- [ ] Bucket vs object
+- [ ] Bucket ARN vs object ARN
+- [ ] IAM identity policy vs bucket policy
+- [ ] S3 Block Public Access
+- [ ] Object Ownership and ACLs
+- [ ] Versioning and lifecycle
+- [ ] SSE-S3 vs SSE-KMS
+- [ ] KMS key policy and grants
+- [ ] VPC endpoint policy
+- [ ] S3 Gateway Endpoint routing
+- [ ] CloudTrail data events (awareness)
+- [ ] S3 access logging and request error investigation
+
+## 35. Cross-account S3 bucket access
+
+### P0 checklist
+- [ ] Consumer Account A and bucket-owner Account B
+- [ ] Consumer identity policy
+- [ ] Bucket-owner resource policy
+- [ ] Cross-account role assumption pattern
+- [ ] Role trust policy
+- [ ] `s3:ListBucket` vs `s3:GetObject` / `s3:PutObject`
+- [ ] Bucket ARN vs object ARN
+- [ ] Explicit Deny and Block Public Access
+- [ ] Object Ownership and ACL considerations
+- [ ] SSE-KMS key policy and decrypt permissions
+- [ ] VPC endpoint policy
+- [ ] Region and endpoint correctness
+- [ ] CloudTrail and S3 error investigation
+
+### Illustrative consumer identity policy
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket"],
+      "Resource": "arn:aws:s3:::example-shared-bucket"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject"],
+      "Resource": "arn:aws:s3:::example-shared-bucket/*"
+    }
+  ]
+}
+```
+
+The bucket-owner account must also grant the relevant consumer principal access in its bucket policy. If SSE-KMS is used, validate the KMS key policy and cryptographic permissions.
+
+```bash
+aws sts get-caller-identity
+aws s3 ls s3://example-shared-bucket
+aws s3 cp s3://example-shared-bucket/path/file.txt .
+aws s3api get-bucket-policy --bucket example-shared-bucket
+aws s3api get-public-access-block --bucket example-shared-bucket
+```
+
+---
+
+# PART G — TLS, CERTIFICATES AND IDENTITY
+
+## 36. SSL/TLS fundamentals
+
+### P0 checklist
+- [ ] SSL is deprecated; modern systems use TLS
+- [ ] Encryption, integrity and authentication
+- [ ] ClientHello and ServerHello
+- [ ] TLS version and cipher-suite negotiation
+- [ ] Certificate chain and trust store
+- [ ] Certificate SAN, CN and hostname validation
+- [ ] Certificate expiry and not-before date
+- [ ] SNI and virtual hosting
+- [ ] ALPN and HTTP/2 negotiation (awareness)
+- [ ] Client certificate and mutual TLS (mTLS)
+- [ ] Private key vs public key
+- [ ] Root, intermediate and leaf certificates
+- [ ] CRL and OCSP (awareness)
+- [ ] TLS termination at load balancer, proxy or web server
+
+## 37. TLS handshake and failure troubleshooting
+
+### High-level TLS 1.2 handshake
+1. ClientHello: supported versions, cipher suites, random and extensions.
+2. ServerHello: selected parameters.
+3. Server sends certificate and related handshake messages as required by key exchange.
+4. Client validates certificate chain and hostname.
+5. Key agreement establishes shared traffic secrets.
+6. Finished messages verify the handshake.
+7. Encrypted application data begins.
+
+TLS 1.3 has a shorter handshake and different message flow. Know the high-level difference.
+
+### Common failure causes
+- [ ] Expired certificate
+- [ ] Hostname/SAN mismatch
+- [ ] Missing intermediate certificate
+- [ ] Untrusted root CA
+- [ ] No compatible TLS version
+- [ ] No common cipher suite
+- [ ] SNI mismatch
+- [ ] Incorrect system time
+- [ ] Missing/rejected mTLS client certificate
+- [ ] Proxy/load balancer TLS configuration
+- [ ] DNS points to wrong endpoint
+- [ ] Network device terminates or interferes with TLS
+
+### Commands
+```bash
+curl -v https://example.com
+openssl s_client -connect example.com:443 -servername example.com -showcerts
+openssl s_client -connect example.com:443 -tls1_2 -servername example.com
+openssl x509 -in certificate.pem -noout -subject -issuer -dates -ext subjectAltName
+date -u
+```
+
+### TLS failure investigation
+1. Capture exact error and timestamp.
+2. Verify DNS and destination IP.
+3. Check TCP connectivity to 443.
+4. Inspect handshake with `openssl s_client`.
+5. Validate chain, hostname, dates and SNI.
+6. Compare client/server TLS versions and ciphers.
+7. Check proxy, load balancer and server logs.
+8. Compare a known-good client and failing client.
+
+## 38. SSO, Kerberos, LDAP and Microsoft Entra ID
+
+### SSO
+- [ ] Authentication vs authorisation
+- [ ] Identity Provider (IdP) vs Service Provider (SP)
+- [ ] SAML 2.0 flow
+- [ ] OpenID Connect (OIDC) vs OAuth 2.0
+- [ ] Redirects, assertions, tokens and claims
+- [ ] MFA and Conditional Access (awareness)
+- [ ] Invalid audience, issuer, signature, expiry, clock skew and redirect URI errors
+
+### Kerberos
+- [ ] Ticket-based authentication
+- [ ] Key Distribution Center (KDC)
+- [ ] Authentication Service (AS)
+- [ ] Ticket Granting Ticket (TGT)
+- [ ] Ticket Granting Service (TGS)
+- [ ] Service ticket and SPN
+- [ ] Time synchronisation and clock skew
+- [ ] Keytab and service principal (awareness)
+
+### LDAP
+- [ ] Directory service and hierarchical entries
+- [ ] Bind, search and authentication
+- [ ] Distinguished Name (DN), Base DN, OU and CN
+- [ ] LDAP vs LDAPS
+- [ ] Ports 389 and 636
+- [ ] Bind credentials, certificate trust and connectivity troubleshooting
+
+### Microsoft Entra ID (formerly Azure AD)
+- [ ] Tenant, users, groups and enterprise applications
+- [ ] App registrations and service principals
+- [ ] SAML and OIDC federation
+- [ ] Conditional Access and MFA (awareness)
+- [ ] Claims, roles and group assignment
+- [ ] Entra ID vs on-premises Active Directory
+
+## 39. Hive Metastore and data access
+
+- [ ] What Hive Metastore stores: databases, tables, schemas, partitions and metadata
+- [ ] Metastore vs actual data storage
+- [ ] Managed vs external table concepts
+- [ ] Metastore service and backing relational database (high level)
+- [ ] Authentication and authorisation integration
+- [ ] Network connectivity and DNS to metastore
+- [ ] JDBC connectivity and TLS trust
+- [ ] Permission and credential issues
+- [ ] Metadata unavailable vs underlying data unavailable
+- [ ] Unity Catalog vs legacy Hive Metastore (conceptual, if Databricks context arises)
+
+---
+
+# PART H — WEB SERVER, HTTP AND API TROUBLESHOOTING (GCP-FIRST, EC2 COMPARISON)
+
+## 40. Web server on Compute Engine / EC2
+
+### P0 checklist
+- [ ] EC2 instance state and system status checks
+- [ ] Public/private IP and subnet route
+- [ ] IGW / NAT route
+- [ ] Security Group inbound/outbound
+- [ ] NACL inbound/outbound and ephemeral ports
+- [ ] OS firewall: iptables, nftables, firewalld, ufw
+- [ ] Web server process: Apache / Nginx
+- [ ] Listening address and port
+- [ ] Application health and backend dependencies
+- [ ] DNS record and hostname
+- [ ] TLS certificate and virtual host configuration
+- [ ] EC2 user data and cloud-init logs
+- [ ] Instance logs and system journal
+- [ ] Load balancer target health checks (if present)
+
+### Commands
+```bash
+systemctl status nginx
+systemctl status httpd
+systemctl status apache2
+ss -tulpen
+curl -v http://127.0.0.1
+curl -v http://<private-ip>
+nginx -t
+apachectl configtest
+journalctl -u nginx
+journalctl -u httpd
+```
+
+### Troubleshooting sequence
+1. Confirm EC2 state and status checks.
+2. Confirm DNS resolves to the intended endpoint.
+3. Verify route table and IGW/NAT design.
+4. Verify Security Group and NACL.
+5. Verify OS firewall.
+6. Confirm web server is running and listening on correct address/port.
+7. Test locally with `curl`.
+8. Inspect web-server and application logs.
+9. Check backend dependencies and health checks.
+10. Validate externally and check TLS for HTTPS.
+
+## 41. HTTP status codes
+
+- [ ] `200`: Success
+- [ ] `301/302`: Redirect
+- [ ] `400`: Bad Request
+- [ ] `401`: Unauthenticated
+- [ ] `403`: Forbidden
+- [ ] `404`: Not Found
+- [ ] `408`: Request Timeout
+- [ ] `429`: Too Many Requests
+- [ ] `500`: Internal Server Error
+- [ ] `502`: Bad Gateway
+- [ ] `503`: Service Unavailable
+- [ ] `504`: Gateway Timeout
+
+A status code alone does not prove which component failed. Correlate proxy, load balancer and application logs.
+
+## 42. API troubleshooting
+
+- [ ] REST API fundamentals
+- [ ] GET, POST, PUT, PATCH and DELETE
+- [ ] Idempotency and safe methods
+- [ ] Headers, body, query and path parameters
+- [ ] API keys, Basic, Bearer tokens and OAuth 2.0
+- [ ] HTTP status codes
+- [ ] TLS and DNS dependencies
+- [ ] Connection timeout vs read timeout
+- [ ] Retries, backoff and rate limits
+- [ ] Pagination and request size limits
+- [ ] Correlation IDs / request IDs
+- [ ] JSON parsing and schema errors
+
+```bash
+curl -v https://api.example.com/health
+curl -i -X GET https://api.example.com/resource
+curl -i -X POST https://api.example.com/resource \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"test"}'
+```
+
+## 43. Reading error traces and logs
+
+- [ ] Identify the first meaningful error, not just the final exception
+- [ ] Separate root cause from cascading errors
+- [ ] Identify timestamp, thread/process, host, request ID and component
+- [ ] Recognise timeout, refused, reset, DNS and TLS errors
+- [ ] Distinguish authentication vs authorisation
+- [ ] Trace nested exceptions and stack traces
+- [ ] Correlate client, proxy, server and dependency logs
+- [ ] Redact tokens, credentials, personal data and secrets before sharing traces
+
+---
+
+# PART I — SQL AND BASIC CODING
+
+## 44. SQL
+
+### P0 checklist
+- [ ] SELECT, WHERE, ORDER BY, LIMIT
+- [ ] AND, OR, IN, BETWEEN, LIKE
+- [ ] NULL handling: IS NULL / IS NOT NULL
+- [ ] COUNT, SUM, AVG, MIN, MAX
+- [ ] GROUP BY and HAVING
+- [ ] INNER JOIN and LEFT JOIN
+- [ ] Join keys and duplicate rows
+- [ ] Subqueries and CTEs
+- [ ] CASE WHEN and DISTINCT
+- [ ] ROW_NUMBER, RANK and DENSE_RANK
+- [ ] Find duplicates
+- [ ] Second-highest salary
+- [ ] Filtering and aggregation order
+- [ ] Basic indexes and query plans
+
+### Practice
+- [ ] Find the second-highest salary.
+- [ ] Find duplicate email addresses.
+- [ ] Count employees by department.
+- [ ] Find employees without a matching department.
+- [ ] Find top three salaries in each department.
+- [ ] Find customers with no orders.
+- [ ] Explain WHERE vs HAVING.
+- [ ] Explain INNER JOIN vs LEFT JOIN.
+- [ ] Explain NULL behaviour in comparisons and aggregates.
+
+## 45. Python / basic coding
+
+### P0 checklist
+- [ ] Variables, strings, numbers and booleans
+- [ ] Lists, tuples, sets and dictionaries
+- [ ] if/else and loops
+- [ ] Functions and return values
+- [ ] String manipulation
+- [ ] File read/write
+- [ ] Exception handling
+- [ ] JSON parsing
+- [ ] HTTP requests basics
+- [ ] Exit codes and subprocess basics
+- [ ] Log parsing and counting
+- [ ] Basic time-complexity awareness
+
+### Practice
+- [ ] Count word frequency in a string.
+- [ ] Find duplicates in a list.
+- [ ] Find largest and second-largest number.
+- [ ] Reverse a string.
+- [ ] Read a log file and count ERROR lines.
+- [ ] Parse JSON and handle missing keys safely.
+- [ ] Write a TCP port reachability checker with timeout/error handling.
+- [ ] Explain a short code snippet line by line.
+
+---
+
+# PART J — SUPPORT PROCESS AND CUSTOMER HANDLING
+
+## 46. Technical support process
+
+- [ ] Case intake and problem statement
+- [ ] Business impact and severity
+- [ ] Scope, affected users and start time
+- [ ] Reproduction and evidence gathering
+- [ ] Hypothesis-driven troubleshooting
+- [ ] Mitigation vs permanent resolution
+- [ ] Escalation to specialist / engineering teams
+- [ ] Regular customer updates
+- [ ] Case ownership and handover
+- [ ] RCA and preventive actions
+- [ ] Knowledge-base documentation
+
+## 47. Customer communication
+
+Prepare concise real examples for:
+- [ ] Handling an upset customer during an outage
+- [ ] Explaining a delay without unsupported promises
+- [ ] Communicating when root cause is unknown
+- [ ] Requesting logs/traces safely
+- [ ] Explaining a workaround and its risks
+- [ ] Managing customer disagreement
+- [ ] Coordinating with engineering
+- [ ] Handing over a case across time zones
+- [ ] Explaining a technical issue to a non-technical stakeholder
+
+### Incident update template
+```text
+Impact:
+[What is affected and who is impacted]
+
+Current findings:
+[Evidence collected and what it indicates]
+
+Actions taken:
+[Mitigation or diagnostic steps completed]
+
+Next steps:
+[Next action and owner]
+
+Next update:
+[Specific time for the next customer update]
+```
+
+## 48. Behavioural and senior-support questions
+
+- [ ] Tell me about a high-severity production incident you owned.
+- [ ] How do you prioritise multiple critical cases?
+- [ ] How do you handle a frustrated customer?
+- [ ] Describe a time you disagreed with an engineering team.
+- [ ] How do you mentor junior engineers?
+- [ ] How do you ensure a good handover?
+- [ ] How do you distinguish mitigation from root cause?
+- [ ] What do you do when you cannot reproduce an issue?
+- [ ] How do you manage a case when the customer is unresponsive?
+- [ ] Describe a process improvement you introduced.
+
+Use real examples from your support experience. Do not claim production experience with tools or platforms you have not used.
+
+---
+
+# PART K — HIGH-PROBABILITY END-TO-END SCENARIOS
+
+## 49. Linux and Unix
+- [ ] Linux CPU is high; identify process and root cause.
+- [ ] Memory is exhausted; determine whether OOM killer acted.
+- [ ] Disk is full but directory usage appears low.
+- [ ] Inodes are exhausted while disk space remains.
+- [ ] SSH times out although instance is running.
+- [ ] SSH returns Permission denied.
+- [ ] Process is running but service is unavailable.
+- [ ] DNS resolution fails on one host.
+- [ ] Application port listens locally but is inaccessible remotely.
+- [ ] iptables rule blocks required traffic.
+
+## 50. GCP and AWS networking
+- [ ] GCP VM without external IP cannot access internet through Cloud NAT.
+- [ ] GCP firewall rule allows traffic but a hierarchical firewall policy blocks it.
+- [ ] GCP VPN tunnel is up but BGP routes or return path are missing.
+- [ ] PSC endpoint resolves but cannot connect to producer service.
+- [ ] GKE Pod cannot resolve DNS or reach an external dependency.
+- [ ] GCP load balancer backend is unhealthy.
+- [ ] EC2 in public subnet cannot access internet.
+- [ ] EC2 in private subnet cannot access internet.
+- [ ] Security Group allows traffic but connection times out.
+- [ ] NACL blocks return traffic due to ephemeral ports.
+- [ ] NAT Gateway exists but outbound traffic fails.
+- [ ] VPC route points to incorrect target.
+- [ ] Application works in one AZ but fails in another.
+- [ ] VPC endpoint exists but S3 returns AccessDenied.
+- [ ] VPC Flow Logs show rejected traffic.
+
+## 51. Security and identity
+- [ ] TLS handshake fails after certificate renewal.
+- [ ] Certificate is valid but hostname validation fails.
+- [ ] SSO login fails with invalid audience or issuer.
+- [ ] Kerberos authentication fails due to clock skew or SPN.
+- [ ] LDAP bind fails.
+- [ ] IAM role assumption returns AccessDenied.
+- [ ] Cross-account S3 GetObject fails.
+- [ ] SSE-KMS object decryption is denied.
+
+## 52. Application and data
+- [ ] EC2 web server is running but website is unreachable.
+- [ ] Local curl works but external request fails.
+- [ ] Website returns 502, 503 or 504.
+- [ ] API returns 401 vs 403.
+- [ ] API returns 429 and clients retry aggressively.
+- [ ] SQL join returns duplicate rows.
+- [ ] Application cannot connect to database due to DNS, route, firewall or TLS.
+- [ ] Error trace shows timeout in a downstream dependency.
+
+---
+
+# PART L — MOCK INTERVIEW QUESTION BANK
+
+## 53. Linux
+1. How do you troubleshoot high CPU on Linux?
+2. Difference between load average and CPU utilisation?
+3. How do you investigate memory pressure and OOM kills?
+4. Difference between disk space and inode utilisation?
+5. `df` shows 100% but `du` does not. Why?
+6. Troubleshoot SSH timeout vs Permission denied.
+7. What can `sar` provide?
+8. Identify which process owns a listening port.
+9. Zombie vs orphan process?
+10. Investigate a service that is running but not responding.
+
+## 54. Networking
+1. Explain DNS resolution end to end.
+2. Difference between TCP and UDP?
+3. Explain TCP three-way handshake.
+4. Difference between timeout, refused and reset?
+5. Explain default route and longest-prefix match.
+6. What is ARP?
+7. Explain iptables INPUT, OUTPUT and FORWARD.
+8. Explain SNAT and DNAT.
+9. Use tcpdump to troubleshoot a connection.
+10. What is MTU and how does mismatch affect connectivity?
+
+## 55. GCP and AWS
+1. Explain GCP global VPCs and regional subnets.
+2. How do GCP routes and firewall rules interact?
+3. How do you troubleshoot a VM without an external IP that cannot reach the internet?
+4. Cloud NAT vs Private Google Access vs PSC: when would you use each?
+5. Explain Cloud Router, BGP and HA VPN troubleshooting.
+6. Explain PSA vs PSC.
+7. How do you troubleshoot an unhealthy GCP load-balancer backend?
+8. What tools would you use to troubleshoot GCP connectivity?
+9. What is Shared VPC and what can fail across host/service projects?
+10. What makes an AWS subnet public or private?
+2. Internet Gateway vs NAT Gateway?
+3. Security Groups vs NACLs?
+4. Why can private EC2 fail to access internet even when NAT exists?
+5. How do route tables determine packet forwarding?
+6. What is PrivateLink?
+7. When would you use an S3 Gateway Endpoint?
+8. How would you reduce NAT Gateway costs?
+9. IAM trust policy vs permissions policy?
+10. Troubleshoot cross-account S3 access.
+
+## 56. TLS and identity
+1. Explain a TLS handshake.
+2. What happens when a certificate expires?
+3. What is SNI?
+4. TLS vs mTLS?
+5. Explain SSO using SAML or OIDC.
+6. What is Kerberos and what is a TGT?
+7. What is LDAP?
+8. Authentication vs authorisation?
+9. What is Hive Metastore?
+10. Investigate a TLS handshake failure.
+
+## 57. Applications, SQL and coding
+1. What happens when a user opens an HTTPS website?
+2. Difference between 401 and 403?
+3. Explain 502 vs 503 vs 504.
+4. Troubleshoot an API timeout.
+5. SQL query for second-highest salary.
+6. INNER JOIN vs LEFT JOIN?
+7. Python script to count ERROR entries in a log.
+8. How do you interpret a stack trace?
+9. Identify the first meaningful exception.
+10. How do you protect secrets when sharing logs?
+
+## 58. Customer support
+1. Describe a critical incident you handled.
+2. How do you handle a frustrated customer?
+3. How do you communicate when root cause is unknown?
+4. When do you escalate to engineering?
+5. How do you run a technical war room?
+6. What should an RCA contain?
+7. How do you manage competing priorities?
+8. How do you ensure ownership during handover?
+
+---
+
+# PART M — FINAL READINESS CHECKLIST
+
+## 59. Thursday EOD: must explain without notes
+
+- [ ] Linux CPU, memory, disk and inode troubleshooting
+- [ ] Process tables, file descriptors and service troubleshooting
+- [ ] SSH troubleshooting
+- [ ] `sar` and historical performance analysis
+- [ ] DNS resolution and caching
+- [ ] Routing, TCP/UDP and packet flow
+- [ ] iptables chains, stateful rules, SNAT and DNAT
+- [ ] GCP global VPC, regional subnets, routes and Shared VPC
+- [ ] GCP firewall rules, hierarchical firewall policies and logging
+- [ ] Cloud NAT, Cloud Router, BGP, HA VPN and Interconnect
+- [ ] Private Google Access, PSC, PSA and Cloud DNS
+- [ ] GCP load balancing, health checks and GKE networking
+- [ ] GCP IAM, service accounts, impersonation, organisation policies and VPC Service Controls
+- [ ] GCP network diagnostics: Flow Logs, Connectivity Tests and Network Intelligence Center
+- [ ] AWS VPC, public/private subnet and route tables
+- [ ] Security Groups vs NACLs; IGW vs NAT Gateway
+- [ ] NAT cost optimisation, VPC endpoints and PrivateLink
+- [ ] AWS IAM roles, trust policy and cross-account access
+- [ ] Cross-account S3 and KMS permissions
+- [ ] TLS handshake and certificate troubleshooting
+- [ ] SSO, Kerberos, LDAP and Entra ID fundamentals
+- [ ] Hive Metastore fundamentals
+- [ ] EC2 web-server troubleshooting
+- [ ] API methods, status codes and error traces
+- [ ] SQL joins, aggregation and common queries
+- [ ] Python fundamentals and one log-parsing exercise
+- [ ] Customer communication and incident ownership
+
+## 60. Quick command reference
+
+| Area | Commands |
+|---|---|
+| CPU | `top`, `uptime`, `mpstat`, `sar -u`, `pidstat` |
+| Memory | `free -h`, `vmstat`, `ps aux --sort=-%mem`, `dmesg` |
+| Disk | `df -h`, `df -i`, `du`, `lsblk`, `iostat` |
+| Processes | `ps`, `pgrep`, `pstree`, `lsof`, `kill` |
+| Services/logs | `systemctl`, `journalctl`, `dmesg` |
+| SSH | `ssh -vvv`, `ss`, `nc`, `journalctl -u ssh` |
+| IP/routing | `ip addr`, `ip route`, `ip route get`, `ip neigh` |
+| DNS | `dig`, `getent hosts`, `nslookup`, `resolvectl` |
+| Connectivity | `ping`, `traceroute`, `tracepath`, `mtr`, `nc`, `curl` |
+| Packet capture | `tcpdump` |
+| Firewall | `iptables -L -n -v`, `iptables -S`, `nft list ruleset` |
+| TLS | `openssl s_client`, `openssl x509`, `curl -v` |
+| GCP network | `gcloud compute networks list`, `gcloud compute routes list`, `gcloud compute firewall-rules list` |
+| GCP hybrid | `gcloud compute routers get-status`, `gcloud compute vpn-tunnels list` |
+| GCP IAM | `gcloud projects get-iam-policy`, `gcloud iam service-accounts list` |
+| GCP logs | `gcloud logging read` |
+| AWS identity | `aws sts get-caller-identity` |
+| AWS S3 | `aws s3 ls`, `aws s3 cp`, `aws s3api get-bucket-policy` |
+
+## 61. Technical accuracy reminders
+
+- `ping` tests ICMP reachability where permitted; it does not prove a TCP application port is reachable.
+- A public subnet is defined by its route to an Internet Gateway; an instance also needs suitable addressing and security configuration for IPv4 internet reachability.
+- NAT Gateway provides outbound connectivity for private-subnet resources; it does not allow unsolicited inbound internet connections.
+- Security Groups are stateful; Network ACLs are stateless.
+- For cross-account S3, evaluate caller permissions and bucket-owner resource policy; include KMS permissions where applicable.
+- TLS 1.2 and TLS 1.3 handshakes differ. State which version you are describing.
+- An unexpired certificate can still fail due to hostname, trust-chain, SNI, time or policy problems.
+- An HTTP status code is evidence, not a complete root-cause explanation.
+- `sar` historical data is only available if collection was configured and data retained.
+- Never run destructive firewall, disk or service commands on production systems without approval and rollback.
+
+
+## 62. GCP vs AWS concept mapping — useful for cross-cloud questions
+
+| Networking / security concept | GCP | AWS |
+|---|---|---|
+| Virtual network | VPC network (global) | VPC (regional) |
+| Subnet | Regional subnet | AZ-scoped subnet |
+| Network filtering | VPC firewall rules / hierarchical firewall policies | Security Groups / NACLs |
+| Internet access for public VM | External IP + default route to internet gateway behaviour | Public IPv4/EIP + route to IGW |
+| Private workload internet egress | Cloud NAT | NAT Gateway |
+| Hybrid routing control plane | Cloud Router with BGP | VGW/TGW route propagation; customer BGP peers |
+| Site-to-site VPN | Cloud VPN / HA VPN | Site-to-Site VPN |
+| Dedicated private connectivity | Cloud Interconnect | Direct Connect |
+| Private service connectivity | PSC / PSA / Private Google Access | PrivateLink / VPC endpoints |
+| Network diagnostics | VPC Flow Logs, Connectivity Tests, Network Intelligence Center | VPC Flow Logs, Reachability Analyzer |
+| Resource permissions | IAM roles on resource hierarchy | IAM policies, roles and resource policies |
+
+**Important:** These are conceptual mappings, not exact feature equivalences. Explain provider-specific behaviour rather than claiming the services are identical.
+
+## 63. Additional GCP production scenarios
+
+- [ ] VM-to-VM connectivity fails across subnets in the same VPC.
+- [ ] VM-to-VM connectivity fails across VPC peering.
+- [ ] Shared VPC service project cannot attach or use a subnet.
+- [ ] Cloud NAT reports port allocation errors or exhaustion.
+- [ ] Cloud Router is up but expected route is not learned or advertised.
+- [ ] HA VPN is established but traffic is one-way.
+- [ ] Cloud Interconnect VLAN attachment is up but BGP route is missing.
+- [ ] Private Google Access is enabled but Google API access still fails.
+- [ ] PSC endpoint exists but DNS or producer acceptance is incorrect.
+- [ ] PSA allocated range is exhausted.
+- [ ] GKE Pod IP secondary range is exhausted.
+- [ ] GKE DNS fails due to kube-dns/CoreDNS or NodeLocal DNSCache.
+- [ ] Load balancer returns 502/503/504 despite healthy VM status.
+- [ ] Firewall policy precedence differs from the expected VPC firewall rule.
+- [ ] VPC Flow Logs show no expected traffic; explain sampling, filters and observation points.
+- [ ] Connectivity Tests identify a route or firewall configuration issue.
+
+---
+
+**Preparation principle:** Be evidence-driven. Explain the packet path, identify the failing layer, show the command or log that validates your hypothesis, and communicate impact and next steps clearly.
+
+**Cloud preparation priority:** GCP is the primary cloud for this plan. Be prepared to go deep on GCP VPC networking, firewall policy, Cloud NAT, hybrid connectivity, PSC/PSA, load balancing, GKE networking, IAM and observability. Prepare AWS as a comparison because the panel explicitly named AWS networking and cross-account S3. Where concepts overlap, explain both the shared networking principle and the provider-specific implementation.
