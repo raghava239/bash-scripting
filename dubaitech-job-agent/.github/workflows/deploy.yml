@@ -1,0 +1,68 @@
+name: Build and deploy DubaiTech Job Agent
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  SERVICE: ${{ vars.CLOUD_RUN_SERVICE }}
+  REGION: ${{ vars.GCP_REGION }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud (keyless)
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker
+        run: gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+
+      - name: Build and push
+        env:
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          REPOSITORY: ${{ vars.AR_REPOSITORY }}
+        run: |
+          IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/api:${GITHUB_SHA}"
+          docker build -t "${IMAGE}" ./app
+          docker push "${IMAGE}"
+          echo "IMAGE=${IMAGE}" >> "$GITHUB_ENV"
+
+      - name: Deploy private Cloud Run service
+        env:
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          RUNTIME_SA: ${{ vars.RUNTIME_SERVICE_ACCOUNT }}
+          BUCKET: ${{ vars.ARTIFACTS_BUCKET }}
+        run: |
+          gcloud run deploy "${SERVICE}" \
+            --project "${PROJECT_ID}" \
+            --region "${REGION}" \
+            --image "${IMAGE}" \
+            --service-account "${RUNTIME_SA}" \
+            --set-env-vars "GOOGLE_CLOUD_PROJECT=${PROJECT_ID},ARTIFACTS_BUCKET=${BUCKET}" \
+            --memory 512Mi \
+            --cpu 1 \
+            --min 0 \
+            --max 3 \
+            --concurrency 20 \
+            --timeout 300 \
+            --no-allow-unauthenticated \
+            --quiet

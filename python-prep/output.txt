@@ -1,0 +1,2 @@
+Python automation is useful for Cloud Engineers.
+Python is useful for cloud automation.

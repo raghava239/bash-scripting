@@ -1,0 +1,7 @@
+INFO: Application started
+ERROR: Database connection failed
+WARNING: High memory usage
+INFO: Retry initiated
+ERROR: API request failed
+CRITICAL: Application unavailable
+ERROR: Timeout occurred
